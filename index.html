@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduGest — Sistema de Gestión</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sb-logo">
+            <div class="sb-logo-title">EduGest</div>
+            <div class="sb-logo-sub">Panel de Control</div>
+        </div>
+        <nav class="sb-nav">
+            <div class="sb-sec">Principal</div>
+            <div class="sb-item active" data-nav="dashboard">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                Dashboard
+            </div>
+            <div class="sb-sec">Personas</div>
+            <div class="sb-item" data-nav="alumnos">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                Alumnos
+            </div>
+            <div class="sb-item" data-nav="profesores">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                Profesores
+            </div>
+            <div class="sb-sec">Finanzas</div>
+            <div class="sb-item" data-nav="caja">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                Caja
+            </div>
+            <div class="sb-item" data-nav="movimientos">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                Movimientos
+            </div>
+            <div class="sb-item" data-nav="gastos">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                Gastos a Pagar
+            </div>
+        </nav>
+        <div class="sb-bottom">
+            <div class="sb-item" id="darkModeToggle">
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                🌓 Modo oscuro
+            </div>
+        </div>
+    </aside>
+
+    <div class="sbo" id="sbo"></div>
+
+    <!-- MAIN -->
+    <main class="main">
+        <header class="topbar">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <button class="btn btn-g ham" id="ham" style="display:none">
+                    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
+                <div class="topbar-title" id="topTitle">Dashboard</div>
+            </div>
+            <div class="topbar-right">
+                <!-- Header queda vacío de botones de acción -->
+            </div>
+        </header>
+
+        <div class="content">
+
+            <!-- DASHBOARD -->
+            <section id="sec-dashboard" class="section active">
+                <div class="cards" id="dash-cards"></div>
+                
+                <div class="panel">
+                    <div class="panel-head"><span class="panel-title">Aforo y Capacidad del Acto</span></div>
+                    <div id="aforoPanel"></div>
+                </div>
+
+                <div class="fr2">
+                    <div class="panel">
+                        <div class="panel-head"><span class="panel-title">Top Deudores (Alumnos)</span></div>
+                        <div id="dash-deudores"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><span class="panel-title">Últimos Pagos</span></div>
+                        <div id="dash-movs"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ALUMNOS -->
+            <section id="sec-alumnos" class="section">
+                <div class="panel">
+                    <div class="panel-head">
+                        <span class="panel-title">Listado de Alumnos <span id="cohBadge" style="color:var(--ink3);font-weight:400"></span></span>
+                        <div class="pa">
+                            <div class="precio-base-wrapper">
+                                <span class="fl-sm" style="font-size:11px">Precio base:</span>
+                                <div class="pg" style="width:100px">
+                                    <span class="pfx">$</span>
+                                    <input type="number" id="precioBaseAlumno" class="fc btn-sm" value="70000" style="padding:4px">
+                                </div>
+                            </div>
+                            <div class="search"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input type="text" placeholder="Buscar..." id="srchA"></div>
+                            <div class="seg" id="segDA">
+                                <button class="sb2 on" data-filtro="todos">Todos</button>
+                                <button class="sb2" data-filtro="deuda">Deudores</button>
+                                <button class="sb2" data-filtro="aldia">Al día</button>
+                            </div>
+                            <button class="btn btn-s" id="btnCohorte">Cohorte</button>
+                            <button class="btn btn-p" id="btnNuevoAlumno">Nuevo Alumno</button>
+                        </div>
+                    </div>
+                    <div class="tbl-wrap">
+                        <table>
+                            <thead><tr><th>Nombre</th><th>Carrera</th><th>Coh</th><th>Email</th><th>Teléfono</th><th>Acomp.</th><th>Abonado</th><th>Saldo</th><th>Estado</th><th>Acciones</th></tr></thead>
+                            <tbody id="tbA"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PROFESORES -->
+            <section id="sec-profesores" class="section">
+                <div class="panel">
+                    <div class="panel-head">
+                        <span class="panel-title">Profesores</span>
+                        <div class="pa">
+                            <div class="precio-base-wrapper">
+                                <span class="fl-sm" style="font-size:11px">Precio base:</span>
+                                <div class="pg" style="width:100px">
+                                    <span class="pfx">$</span>
+                                    <input type="number" id="precioBaseProfe" class="fc btn-sm" value="20000" style="padding:4px">
+                                </div>
+                            </div>
+                            <div class="search"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input type="text" placeholder="Buscar..." id="srchP"></div>
+                            <div class="seg" id="segDP">
+                                <button class="sb2 on" data-filtro="todos">Todos</button>
+                                <button class="sb2" data-filtro="deuda">Con Saldo</button>
+                            </div>
+                            <button class="btn btn-p" id="btnNuevoProfe">Nuevo Profesor</button>
+                        </div>
+                    </div>
+                    <div class="tbl-wrap">
+                        <table>
+                            <thead><tr><th>Nombre</th><th>Acomp.</th><th>Saldo Pendiente</th><th>Último Pago</th><th>Estado</th><th>Acciones</th></tr></thead>
+                            <tbody id="tbP"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CAJA (MANTENER MEJORADA) -->
+            <section id="sec-caja" class="section">
+                <div class="caja-header panel-head">
+                    <span class="panel-title">Resumen de Caja Ejecutivo</span>
+                    <div class="seg" id="periodoSelect">
+                        <button class="sb2" data-per="hoy">Hoy</button>
+                        <button class="sb2" data-per="semana">Semana</button>
+                        <button class="sb2 on" data-per="mes">Mes</button>
+                        <button class="sb2" data-per="todo">Todo</button>
+                    </div>
+                </div>
+                
+                <div class="cards cards-caja" id="cajaCards"></div>
+
+                <div class="fr2">
+                    <div class="panel panel-caja">
+                        <div class="panel-head">
+                            <span class="panel-title">Ingresos vs Egresos (Comparativa Mensual)</span>
+                            <div class="legend"><span class="lg-i"></span> Ingresos <span class="lg-e"></span> Egresos</div>
+                        </div>
+                        <div class="chart-bars professional" id="chartBars"></div>
+                    </div>
+                    <div class="panel panel-caja">
+                        <div class="panel-head"><span class="panel-title">Ingresos por Método de Pago</span></div>
+                        <div class="desglose-wrap" id="metodoDesglose"></div>
+                    </div>
+                </div>
+
+                <div class="fr2">
+                    <div class="panel panel-caja">
+                        <div class="panel-head"><span class="panel-title">Origen de los Ingresos</span></div>
+                        <div class="desglose-wrap" id="origenDesglose"></div>
+                    </div>
+                    <div class="panel panel-caja">
+                        <div class="panel-head"><span class="panel-title">Gastos Mayores del Período</span></div>
+                        <div id="topGastos" class="gastos-list"></div>
+                    </div>
+                </div>
+
+                <div class="panel panel-caja">
+                    <div class="panel-head"><span class="panel-title">Evolución Financiera Mensual</span></div>
+                    <div class="tbl-wrap">
+                        <table class="data-table zebra">
+                            <thead><tr><th>Mes</th><th>Ingresos</th><th>Egresos</th><th>Balance Neto</th></tr></thead>
+                            <tbody id="evolucionCuerpo"></tbody>
+                            <tfoot id="evolucionTotales"></tfoot>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MOVIMIENTOS -->
+            <section id="sec-movimientos" class="section">
+                <div class="panel">
+                    <div class="panel-head">
+                        <span class="panel-title">Movimientos</span>
+                        <div class="pa">
+                            <div class="seg" id="segM">
+                                <button class="sb2 on" data-mov="todos">Todos</button>
+                                <button class="sb2" data-mov="ingreso">Ingresos</button>
+                                <button class="sb2" data-mov="egreso">Egresos</button>
+                            </div>
+                            <div class="seg" id="segMet">
+                                <button class="sb2 on" data-met="todos">Todos los métodos</button>
+                                <button class="sb2" data-met="efectivo">Efectivo</button>
+                                <button class="sb2" data-met="transferencia">Transfer</button>
+                                <button class="sb2" data-met="mixto">Mixto</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-head" style="border-top:none; padding-top:0">
+                        <div class="drange">
+                            <span>Desde:</span><input type="date" id="mDesde">
+                            <span>Hasta:</span><input type="date" id="mHasta">
+                        </div>
+                    </div>
+                    <div id="listaMovs"></div>
+                    <div class="movs-footer" id="movsFooter"></div>
+                </div>
+            </section>
+
+            <!-- GASTOS -->
+            <section id="sec-gastos" class="section">
+                <div class="panel">
+                    <div class="panel-head">
+                        <span class="panel-title">Cuentas por Pagar</span>
+                        <button class="btn btn-p" id="btnNuevoGasto">Registrar Gasto a Pagar</button>
+                    </div>
+                    <div class="tbl-wrap">
+                        <table>
+                            <thead><tr><th>Concepto</th><th>Total</th><th>Abonado</th><th>Saldo</th><th>Fecha</th><th>Estado</th><th>Acciones</th></tr></thead>
+                            <tbody id="tbG"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+</div>
+
+<!-- MODAL ALUMNO -->
+<div class="ov" id="ovAlumno">
+    <div class="modal">
+        <div class="mh"><span class="mt" id="alumnoMT">Nuevo Alumno</span><button class="btn btn-g" onclick="closeOv('ovAlumno')">✕</button></div>
+        <div class="mb">
+            <input type="hidden" id="aId">
+            <div class="fg"><label class="fl">Nombre completo</label><input type="text" id="aN" class="fc"></div>
+            <div class="fr2">
+                <div class="fg"><label class="fl">Carrera</label>
+                    <select id="aCar" class="fc">
+                        <option value="">Seleccionar...</option>
+                        <option value="Enfermería">Enfermería</option>
+                        <option value="Trabajo Social">Trabajo Social</option>
+                        <option value="Comunicación Social">Comunicación Social</option>
+                        <option value="Educación y Seguridad Vial">Educación y Seguridad Vial</option>
+                    </select>
+                </div>
+                <div class="fg"><label class="fl">Cohorte</label><input type="number" id="aCoh" class="fc" value="2024"></div>
+            </div>
+            <div class="fr2">
+                <div class="fg"><label class="fl">Email</label><input type="email" id="aEmail" class="fc"></div>
+                <div class="fg"><label class="fl">Teléfono</label><input type="text" id="aTel" class="fc"></div>
+            </div>
+            <div class="fr2">
+                <div class="fg"><label class="fl">Acompañantes (0-7)</label><input type="number" id="aAcomp" class="fc" min="0" max="7" value="0"></div>
+                <div class="fg"><label class="fl">Deuda Inicial</label><input type="number" id="aDeuInicial" class="fc"></div>
+            </div>
+            <hr class="hr">
+            <div id="pagoInicialSecc">
+                <div class="fg"><label class="fl">Método de Pago (Adelanto/Inicial)</label>
+                    <select id="aMetodoInicial" class="fc">
+                        <option value="efectivo">Efectivo</option>
+                        <option value="transferencia">Transferencia</option>
+                        <option value="mixto">Mixto (Personalizado)</option>
+                    </select>
+                </div>
+                <div class="fr2" id="mixInicial" style="display:none">
+                    <div class="fg"><label class="fl">Efectivo ($)</label><input type="number" id="aEfInicial" class="fc" value="0"></div>
+                    <div class="fg"><label class="fl">Transferencia ($)</label><input type="number" id="aTrInicial" class="fc" value="0"></div>
+                </div>
+            </div>
+        </div>
+        <div class="mf"><button class="btn btn-s" onclick="closeOv('ovAlumno')">Cancelar</button><button class="btn btn-p" id="btnGuardarAlumno">Guardar Alumno</button></div>
+    </div>
+</div>
+
+<!-- MODAL PROFESOR -->
+<div class="ov" id="ovProfe">
+    <div class="modal">
+        <div class="mh"><span class="mt" id="profeMT">Nuevo Profesor</span><button class="btn btn-g" onclick="closeOv('ovProfe')">✕</button></div>
+        <div class="mb">
+            <input type="hidden" id="pId">
+            <div class="fg"><label class="fl">Nombre completo</label><input type="text" id="pN" class="fc"></div>
+            <div class="fr2">
+                <div class="fg"><label class="fl">Email</label><input type="email" id="pEmail" class="fc"></div>
+                <div class="fg"><label class="fl">Teléfono</label><input type="text" id="pTel" class="fc"></div>
+            </div>
+            <div class="fr2">
+                <div class="fg"><label class="fl">Acompañantes (0-7)</label><input type="number" id="pAcomp" class="fc" min="0" max="7" value="0"></div>
+                <div class="fg"><label class="fl">Monto pendiente inicial ($)</label><input type="number" id="pCuota" class="fc" value="20000"></div>
+            </div>
+        </div>
+        <div class="mf"><button class="btn btn-s" onclick="closeOv('ovProfe')">Cancelar</button><button class="btn btn-p" id="btnGuardarProfe">Guardar</button></div>
+    </div>
+</div>
+
+<!-- MODAL PAGO -->
+<div class="ov" id="ovPago">
+    <div class="modal">
+        <div class="mh"><span class="mt">Registrar Pago</span><button class="btn btn-g" onclick="closeOv('ovPago')">✕</button></div>
+        <div class="mb">
+            <div class="fg"><label class="fl">Persona</label><select id="pPers" class="fc"></select></div>
+            <div class="info-box fr2">
+                <div>Saldo: <strong id="pSaldo">$0</strong></div>
+                <div>Abonado: <strong id="pAbonado">$0</strong></div>
+            </div>
+            <div class="fg"><label class="fl">Monto a pagar</label><input type="number" id="pMonto" class="fc"></div>
+            <div class="fg"><label class="fl">Método</label>
+                <select id="pMetodo" class="fc">
+                    <option value="efectivo">Efectivo</option>
+                    <option value="transferencia">Transferencia</option>
+                    <option value="mixto">Mixto (Personalizado)</option>
+                </select>
+            </div>
+            <div class="fr2" id="mixFields" style="display:none">
+                <div class="fg"><label class="fl">Efectivo ($)</label><input type="number" id="pMixEf" class="fc" value="0"></div>
+                <div class="fg"><label class="fl">Transferencia ($)</label><input type="number" id="pMixTr" class="fc" value="0"></div>
+            </div>
+            <div class="fg"><label class="fl">Nota / Concepto</label><input type="text" id="pNota" class="fc" placeholder="Ej: Pago Cuota Julio"></div>
+        </div>
+        <div class="mf"><button class="btn btn-s" onclick="closeOv('ovPago')">Cancelar</button><button class="btn btn-p" id="btnGuardarPago">Confirmar Pago</button></div>
+    </div>
+</div>
+
+<!-- MODAL GASTO -->
+<div class="ov" id="ovGasto">
+    <div class="modal">
+        <div class="mh"><span class="mt" id="gastoMT">Nuevo Gasto a Pagar</span><button class="btn btn-g" onclick="closeOv('ovGasto')">✕</button></div>
+        <div class="mb">
+            <input type="hidden" id="gId">
+            <div class="fg"><label class="fl">Concepto</label><input type="text" id="gConc" class="fc" placeholder="Ej: Sonido Acto"></div>
+            <div class="fr2">
+                <div class="fg"><label class="fl">Monto Total</label><input type="number" id="gTotal" class="fc"></div>
+                <div class="fg"><label class="fl">Adelanto</label><input type="number" id="gAdel" class="fc" value="0"></div>
+            </div>
+            <div class="fr2">
+                <div class="fg"><label class="fl">Método Adelanto</label><select id="gMet" class="fc"><option value="efectivo">Efectivo</option><option value="transferencia">Transferencia</option></select></div>
+                <div class="fg"><label class="fl">Fecha</label><input type="date" id="gFecha" class="fc"></div>
+            </div>
+        </div>
+        <div class="mf"><button class="btn btn-s" onclick="closeOv('ovGasto')">Cancelar</button><button class="btn btn-p" id="btnGuardarGasto">Guardar Gasto</button></div>
+    </div>
+</div>
+
+<!-- MODAL PAGO GASTO -->
+<div class="ov" id="ovPagoGasto">
+    <div class="modal">
+        <div class="mh"><span class="mt">Registrar Pago de Gasto</span><button class="btn btn-g" onclick="closeOv('ovPagoGasto')">✕</button></div>
+        <div class="mb">
+            <input type="hidden" id="pgGId">
+            <div class="fg"><label class="fl">Concepto: <strong id="pgGConc"></strong></label></div>
+            <div class="info-box"><div style="color:var(--red); font-weight:600">Saldo Pendiente: <span id="pgGSaldo"></span></div></div>
+            <div class="fg"><label class="fl">Monto a Pagar</label><input type="number" id="pgGMonto" class="fc"></div>
+            <div class="fg"><label class="fl">Método de Pago</label>
+                <select id="pgGMetodo" class="fc">
+                    <option value="efectivo">Efectivo</option>
+                    <option value="transferencia">Transferencia</option>
+                    <option value="mixto">Mixto (Dividido)</option>
+                </select>
+            </div>
+            <div class="fr2" id="pgMixFields" style="display:none">
+                <div class="fg"><label class="fl">Efectivo ($)</label><input type="number" id="pgMixEf" class="fc" value="0"></div>
+                <div class="fg"><label class="fl">Transferencia ($)</label><input type="number" id="pgMixTr" class="fc" value="0"></div>
+            </div>
+        </div>
+        <div class="mf"><button class="btn btn-s" onclick="closeOv('ovPagoGasto')">Cancelar</button><button class="btn btn-p" onclick="confirmarPagoGasto()">Registrar Pago</button></div>
+    </div>
+</div>
+
+<!-- MODAL HISTORIAL -->
+<div class="ov" id="ovHist">
+    <div class="modal modal-lg">
+        <div class="mh"><span class="mt" id="histTitle">Historial</span><button class="btn btn-g" onclick="closeOv('ovHist')">✕</button></div>
+        <div class="mb" id="histBody" style="padding:0"></div>
+        <div class="mf"><button class="btn btn-s" onclick="closeOv('ovHist')">Cerrar</button></div>
+    </div>
+</div>
+
+<!-- MODAL COHORTE -->
+<div class="ov" id="ovCohorte">
+    <div class="modal" style="max-width:300px">
+        <div class="mh"><span class="mt">Filtrar por Cohorte</span><button class="btn btn-g" onclick="closeOv('ovCohorte')">✕</button></div>
+        <div class="mb" id="cohBtns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
+    </div>
+</div>
+
+<!-- CONFIRMACION -->
+<div class="ov" id="ovConfirm">
+    <div class="modal" style="max-width:350px">
+        <div class="mb" style="text-align:center;padding:30px 20px">
+            <div style="font-size:16px;font-weight:600;margin-bottom:10px" id="confirmMsg">¿Estás seguro?</div>
+            <div style="color:var(--ink2);font-size:13px">Esta acción no se puede deshacer.</div>
+        </div>
+        <div class="mf" style="justify-content:center;padding-bottom:24px;border:none">
+            <button class="btn btn-s" id="confirmCancel">Cancelar</button>
+            <button class="btn btn-p" id="confirmOk" style="background:var(--red)">Eliminar</button>
+        </div>
+    </div>
+</div>
+
+<div class="tw" id="tw"></div>
+
+<script src="script.js"></script>
+</body>
+</html>

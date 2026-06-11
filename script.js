@@ -1,0 +1,230 @@
+// script.js - Restauración selectiva de lógica anterior
+let alumnos = JSON.parse(localStorage.getItem('alumnos')) || [
+  {id:1,nombre:'Ana García',carrera:'Trabajo Social',cohorte:2022,email:'ana@mail.com',tel:'',acompañantes:2,deudaInicial:70000,saldo:21000,ultimoPago:'2026-05-15'},
+  {id:2,nombre:'Lucas Rodríguez',carrera:'Enfermería',cohorte:2023,email:'',tel:'',acompañantes:0,deudaInicial:70000,saldo:0,ultimoPago:'2026-06-01'},
+  {id:3,nombre:'Sofía Martínez',carrera:'Comunicación Social',cohorte:2024,email:'',tel:'',acompañantes:5,deudaInicial:70000,saldo:70000,ultimoPago:null},
+  {id:4,nombre:'Mateo López',carrera:'Educación y Seguridad Vial',cohorte:2021,email:'',tel:'',acompañantes:1,deudaInicial:70000,saldo:35000,ultimoPago:'2026-04-20'},
+];
+let profesores = JSON.parse(localStorage.getItem('profesores')) || [
+  {id:1,nombre:'Carlos Romero',saldo:20000,ultimoPago:null,email:'',tel:'',acompañantes:0},
+  {id:2,nombre:'Laura Sánchez',saldo:0,ultimoPago:'2026-06-01',email:'',tel:'',acompañantes:1},
+];
+let gastosAPagar = JSON.parse(localStorage.getItem('gastosAPagar')) || [
+  {id:1,concepto:'Sonido evento',total:100000,adelanto:50000,saldo:50000,fecha:'2026-05-20',metodo:'transferencia'},
+];
+let movimientos = JSON.parse(localStorage.getItem('movimientos')) || [
+  {id:1,tipo:'ingreso',concepto:'Pago Ana García',monto:17500,metodo:'transferencia',fecha:'2026-05-15',ref:'alumno-1'},
+  {id:2,tipo:'ingreso',concepto:'Pago Lucas Rodríguez',monto:70000,metodo:'efectivo',fecha:'2026-06-01',ref:'alumno-2'},
+  {id:3,tipo:'egreso',concepto:'Adelanto: Sonido evento',monto:50000,metodo:'transferencia',fecha:'2026-05-20',ref:'gasto-1'},
+];
+
+let nextAlumnoId=5, nextProfesorId=3, nextGastoId=2, nextMovId=4;
+let filtroDA='todos', filtroDP='todos', filtroCoh=null, movF='todos', metF='todos', cajaPeriodo='mes', dark = localStorage.getItem('theme') === 'dark';
+
+// utils
+function fmt(n){return '$'+Math.round(Number(n||0)).toLocaleString('es-AR')}
+function fmtD(d){return d?new Date(d+'T12:00').toLocaleDateString('es-AR'):'—'}
+function today(){return new Date().toISOString().slice(0,10)}
+function save(){
+  localStorage.setItem('alumnos', JSON.stringify(alumnos));
+  localStorage.setItem('profesores', JSON.stringify(profesores));
+  localStorage.setItem('gastosAPagar', JSON.stringify(gastosAPagar));
+  localStorage.setItem('movimientos', JSON.stringify(movimientos));
+  localStorage.setItem('theme', dark ? 'dark' : 'light');
+}
+function toast(msg,type='ok'){const t=document.getElementById('tw'),el=document.createElement('div');el.className='toast '+type;el.innerHTML=(type==='ok'?'✓ ':'✕ ')+msg;t.appendChild(el);setTimeout(()=>el.remove(),3000);}
+function closeOv(id){document.getElementById(id).classList.remove('open');}
+function openOv(id){document.getElementById(id).classList.add('open');}
+function confirmarAccion(mensaje, callback){document.getElementById('confirmMsg').innerText=mensaje;const okBtn=document.getElementById('confirmOk'),cancelBtn=document.getElementById('confirmCancel');const handlerOk=()=>{callback();closeOv('ovConfirm');okBtn.removeEventListener('click',handlerOk);cancelBtn.removeEventListener('click',handlerCancel);};const handlerCancel=()=>{closeOv('ovConfirm');okBtn.removeEventListener('click',handlerOk);cancelBtn.removeEventListener('click',handlerCancel);};okBtn.addEventListener('click',handlerOk);cancelBtn.addEventListener('click',handlerCancel);openOv('ovConfirm');}
+function getPrecioBaseAlumno(){return parseFloat(document.getElementById('precioBaseAlumno').value)||70000;}
+function getPrecioBaseProfe(){return parseFloat(document.getElementById('precioBaseProfe').value)||20000;}
+
+// navegacion
+function initNav(){document.querySelectorAll('.sb-item').forEach(el=>{el.addEventListener('click',()=>{const id=el.getAttribute('data-nav');if(!id) return; // Ignorar si no es un item de navegación
+document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.getElementById(`sec-${id}`).classList.add('active');document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('active'));el.classList.add('active');document.getElementById('topTitle').innerText=el.innerText.trim();closeSb();if(id==='dashboard')renderDash();if(id==='alumnos')renderAlumnos();if(id==='profesores')renderProfesores();if(id==='caja')renderCaja();if(id==='movimientos')renderMovimientos();if(id==='gastos')renderGastos();});});}
+function toggleSb(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('sbo').classList.toggle('open');}
+function closeSb(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sbo').classList.remove('open');}
+if(document.getElementById('ham')) document.getElementById('ham').addEventListener('click',toggleSb);
+if(document.getElementById('sbo')) document.getElementById('sbo').addEventListener('click',closeSb);
+initNav();
+
+// modo oscuro
+function applyTheme(){
+  if(dark) document.body.classList.add('dark');
+  else document.body.classList.remove('dark');
+}
+const dmt = document.getElementById('darkModeToggle');
+if(dmt) dmt.addEventListener('click',(e)=>{ e.stopPropagation(); dark=!dark; applyTheme(); save(); });
+applyTheme();
+
+// Dashboard logic anterior
+function calcTotalesMovimientos(filtroPeriodo=false){
+  let movs=movimientos;
+  if(filtroPeriodo && cajaPeriodo!=='todo'){
+    const hoy=new Date(),inicio=new Date();
+    if(cajaPeriodo==='hoy')inicio.setHours(0,0,0,0);
+    else if(cajaPeriodo==='semana')inicio.setDate(hoy.getDate()-7);
+    else if(cajaPeriodo==='mes')inicio.setMonth(hoy.getMonth()-1);
+    movs=movimientos.filter(m=>new Date(m.fecha)>=inicio);
+  }
+  const ing=movs.filter(m=>m.tipo==='ingreso').reduce((a,m)=>a+m.monto,0);
+  const egr=movs.filter(m=>m.tipo==='egreso').reduce((a,m)=>a+m.monto,0);
+  
+  const ingEf=movs.filter(m=>m.tipo==='ingreso'&&(m.metodo==='efectivo')).reduce((a,m)=>a+m.monto,0);
+  const ingTr=movs.filter(m=>m.tipo==='ingreso'&&(m.metodo==='transferencia')).reduce((a,m)=>a+m.monto,0);
+  const ingMx=movs.filter(m=>m.tipo==='ingreso'&&(m.metodo==='mixto'));
+  const ingMxEf = ingMx.reduce((a,m)=>a+(m.splitEf||m.monto/2),0);
+  const ingMxTr = ingMx.reduce((a,m)=>a+(m.splitTr||m.monto/2),0);
+
+  const egrEf=movs.filter(m=>m.tipo==='egreso'&&(m.metodo==='efectivo')).reduce((a,m)=>a+m.monto,0);
+  const egrTr=movs.filter(m=>m.tipo==='egreso'&&(m.metodo==='transferencia')).reduce((a,m)=>a+m.monto,0);
+  const egrMx=movs.filter(m=>m.tipo==='egreso'&&(m.metodo==='mixto'));
+  const egrMxEf = egrMx.reduce((a,m)=>a+(m.splitEf||m.monto/2),0);
+  const egrMxTr = egrMx.reduce((a,m)=>a+(m.splitTr||m.monto/2),0);
+
+  return {
+    ing,egr,balance:ing-egr,
+    efectivo: Math.max(0, Math.round(ingEf + ingMxEf - egrEf - egrMxEf)),
+    transferencia: Math.max(0, Math.round(ingTr + ingMxTr - egrTr - egrMxTr)),
+    ingEf: ingEf + ingMxEf, ingTr: ingTr + ingMxTr, ingMx: ingMx.reduce((a,m)=>a+m.monto,0)
+  };
+}
+function renderDash(){
+  const t=calcTotalesMovimientos(false);
+  const deudaA=alumnos.reduce((a,x)=>a+x.saldo,0),deudaP=profesores.reduce((a,x)=>a+x.saldo,0),deudaG=gastosAPagar.reduce((a,x)=>a+x.saldo,0);
+  
+  const totalAlumnos = alumnos.length;
+  const acompAlumnos = alumnos.reduce((a,x)=>a+(x.acompañantes||0),0);
+  const totalProfes = profesores.length;
+  const acompProfes = profesores.reduce((a,x)=>a+(x.acompañantes||0),0);
+  const totalPersonas = totalAlumnos + acompAlumnos + totalProfes + acompProfes;
+  
+  const capacidad=1000,porcentaje=Math.min(100,Math.round(totalPersonas/capacidad*100));
+  document.getElementById('dash-cards').innerHTML=`
+    <div class="card"><div class="card-ey">Total recaudado</div><div class="card-val">${fmt(t.ing)}</div></div>
+    <div class="card"><div class="card-ey">Deuda pendiente</div><div class="card-val" style="color:var(--red)">${fmt(deudaA+deudaP+deudaG)}</div><div class="card-sub">Alumnos ${fmt(deudaA)} · Profes ${fmt(deudaP)} · Gastos ${fmt(deudaG)}</div></div>
+    <div class="card"><div class="card-ey">Efectivo</div><div class="card-val" style="color:var(--green)">${fmt(t.efectivo)}</div></div>
+    <div class="card"><div class="card-ey">Transferencia</div><div class="card-val" style="color:var(--blue)">${fmt(t.transferencia)}</div></div>`;
+  const topDeudores=[...alumnos].filter(a=>a.saldo>0).sort((a,b)=>b.saldo-a.saldo).slice(0,5);
+  document.getElementById('dash-deudores').innerHTML=topDeudores.map(a=>`<div class="mi"><div class="mbd"><div class="mc">${a.nombre}</div><div class="mm">${fmt(a.saldo)}</div></div></div>`).join('')||'<div class="empty">Sin deudas</div>';
+  const ultimos=[...movimientos].filter(m=>m.tipo==='ingreso').sort((a,b)=>new Date(b.fecha)-new Date(a.fecha)).slice(0,5);
+  document.getElementById('dash-movs').innerHTML=ultimos.map(m=>`<div class="mi"><div class="mico ing">+</div><div class="mbd"><div class="mc">${m.concepto}</div><div class="mm">${fmtD(m.fecha)}</div></div><span class="ma ing">${fmt(m.monto)}</span></div>`).join('');
+  document.getElementById('aforoPanel').innerHTML=`
+    <div style="padding:16px">
+        <div class="fr2" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px;">
+            <div><div class="fl" style="font-size:11px">Alumnos</div><div style="font-size:18px;font-weight:700">${totalAlumnos}</div></div>
+            <div><div class="fl" style="font-size:11px">Acomp. Alumnos</div><div style="font-size:18px;font-weight:700">${acompAlumnos}</div></div>
+            <div><div class="fl" style="font-size:11px">Profesores</div><div style="font-size:18px;font-weight:700">${totalProfes}</div></div>
+            <div><div class="fl" style="font-size:11px">Acomp. Profes</div><div style="font-size:18px;font-weight:700">${acompProfes}</div></div>
+            <div style="border-left:1px solid var(--border); padding-left:12px"><div class="fl" style="font-size:11px; color:var(--green)">Total Personas</div><div style="font-size:18px;font-weight:700; color:var(--green)">${totalPersonas}</div></div>
+        </div>
+        <div style="height:12px;background:var(--border);border-radius:20px;margin:12px 0"><div style="width:${porcentaje}%;height:100%;background:${porcentaje>90?'var(--red)':'var(--green)'};border-radius:20px"></div></div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--ink2)">
+            <span>${porcentaje}% ocupado</span>
+            <span>Capacidad: ${capacidad}</span>
+            <span>${capacidad-totalPersonas} lugares libres</span>
+        </div>
+    </div>`;
+}
+
+// Alumnos
+function renderAlumnos(){
+  const q=document.getElementById('srchA')?.value.toLowerCase()||'';
+  let lista=alumnos.filter(a=>a.nombre.toLowerCase().includes(q)&&(filtroDA==='todos'||(filtroDA==='deuda'&&a.saldo>0)||(filtroDA==='aldia'&&a.saldo===0))&&(!filtroCoh||a.cohorte===filtroCoh));
+  document.getElementById('tbA').innerHTML=lista.map(a=>`<tr><td>${a.nombre}</td><td>${a.carrera}</td><td>${a.cohorte}</td><td>${a.email||'—'}</td><td>${a.tel||'—'}</td><td>${a.acompañantes}</td><td>${fmt(a.deudaInicial-a.saldo)}</td><td class="${a.saldo>0?'td-m':'td-b'}">${fmt(a.saldo)}</td><td>${a.saldo===0?'<span class="badge bg-gr">Pagado</span>':'<span class="badge bg-or">Pendiente</span>'}</td><td><div class="tda"><button class="btn btn-s btn-xs" onclick="abrirPago(${a.id},'alumno')">Pago</button><button class="btn btn-g btn-xs" onclick="verHistorial(${a.id},'alumno')">📜</button><button class="btn btn-g btn-xs" onclick="editarAlumno(${a.id})">✏️</button><button class="btn btn-g btn-xs" onclick="eliminarAlumno(${a.id})">🗑️</button></div></td></tr>`).join('');
+}
+function editarAlumno(id){const a=alumnos.find(x=>x.id===id);document.getElementById('aId').value=a.id;document.getElementById('aN').value=a.nombre;document.getElementById('aCoh').value=a.cohorte;document.getElementById('aCar').value=a.carrera;document.getElementById('aAcomp').value=a.acompañantes;document.getElementById('aEmail').value=a.email||'';document.getElementById('aTel').value=a.tel||'';document.getElementById('aDeuInicial').value=a.deudaInicial;document.getElementById('alumnoMT').innerText='Editar alumno';document.getElementById('pagoInicialSecc').style.display='none';openOv('ovAlumno');}
+function eliminarAlumno(id){confirmarAccion('¿Eliminar alumno y sus pagos asociados?',()=>{movimientos=movimientos.filter(m=>m.ref!==`alumno-${id}`);alumnos=alumnos.filter(x=>x.id!==id);toast('Alumno eliminado');save();renderAlumnos();renderDash();renderMovimientos();renderCaja();});}
+function guardarAlumno(){
+  const id=document.getElementById('aId').value, nombre=document.getElementById('aN').value.trim(), cohorte=parseInt(document.getElementById('aCoh').value), carrera=document.getElementById('aCar').value, acomp=parseInt(document.getElementById('aAcomp').value)||0, email=document.getElementById('aEmail').value.trim(), tel=document.getElementById('aTel').value.trim(), deudaInicial=parseFloat(document.getElementById('aDeuInicial').value)||getPrecioBaseAlumno();
+  if(!nombre||!carrera||cohorte>2024){toast('Datos inválidos','err');return;}
+  if(id){
+    const a=alumnos.find(x=>x.id==id); Object.assign(a, {nombre,cohorte,carrera,acompañantes:acomp,email,tel,deudaInicial}); toast('Actualizado');
+  }else{
+    const nid=nextAlumnoId++, metodo=document.getElementById('aMetodoInicial').value, ef=parseFloat(document.getElementById('aEfInicial').value)||0, tr=parseFloat(document.getElementById('aTrInicial').value)||0;
+    let montoP = metodo==='mixto' ? (ef+tr) : 0; // Si no es mixto, asumimos que no hay pago inicial a menos que se use la lógica de deudaInicial-montoP
+    // Restaurando lógica: deuda inicial es el precio base. Saldo inicial es deudaInicial menos cualquier pago.
+    alumnos.push({id:nid,nombre,carrera,cohorte,email,tel,acompañantes:acomp,deudaInicial,saldo:deudaInicial-montoP,ultimoPago:montoP>0?today():null});
+    if(montoP>0) movimientos.push({id:nextMovId++,tipo:'ingreso',concepto:`Pago inicial ${nombre}`,monto:montoP,metodo,fecha:today(),ref:`alumno-${nid}`, splitEf:metodo==='mixto'?ef:null, splitTr:metodo==='mixto'?tr:null});
+    toast('Registrado');
+  }
+  save();closeOv('ovAlumno');renderAlumnos();renderDash();renderMovimientos();renderCaja();
+}
+
+// Profesores
+function renderProfesores(){const q=document.getElementById('srchP')?.value.toLowerCase()||'';let lista=profesores.filter(p=>p.nombre.toLowerCase().includes(q)&&(filtroDP==='todos'||(filtroDP==='deuda'&&p.saldo>0)));document.getElementById('tbP').innerHTML=lista.map(p=>`<tr><td>${p.nombre}</td><td>${p.acompañantes||0}</td><td>${fmt(p.saldo)}</td><td>${fmtD(p.ultimoPago)}</td><td>${p.saldo===0?'<span class="badge bg-gr">Pagado</span>':'<span class="badge bg-or">Pendiente</span>'}</td><td><div class="tda"><button class="btn btn-s btn-xs" onclick="abrirPago(${p.id},'profesor')">Pago</button><button class="btn btn-g btn-xs" onclick="verHistorial(${p.id},'profesor')">📜</button><button class="btn btn-g btn-xs" onclick="editarProfesor(${p.id})">✏️</button><button class="btn btn-g btn-xs" onclick="eliminarProfesor(${p.id})">🗑️</button></div></td></tr>`).join('');}
+function editarProfesor(id){const p=profesores.find(x=>x.id===id);document.getElementById('pId').value=p.id;document.getElementById('pN').value=p.nombre;document.getElementById('pCuota').value=p.saldo;document.getElementById('pEmail').value=p.email||'';document.getElementById('pTel').value=p.tel||'';document.getElementById('pAcomp').value=p.acompañantes||0;document.getElementById('profeMT').innerText='Editar profesor';openOv('ovProfe');}
+function eliminarProfesor(id){confirmarAccion('¿Eliminar profesor y sus movimientos?',()=>{movimientos=movimientos.filter(m=>m.ref!==`profesor-${id}`);profesores=profesores.filter(x=>x.id!==id);toast('Profesor eliminado');save();renderProfesores();renderDash();renderMovimientos();renderCaja();});}
+function guardarProfesor(){const id=document.getElementById('pId').value, nombre=document.getElementById('pN').value.trim(), cuota=parseFloat(document.getElementById('pCuota').value)||getPrecioBaseProfe(), email=document.getElementById('pEmail').value.trim(), tel=document.getElementById('pTel').value.trim(), acomp=parseInt(document.getElementById('pAcomp').value)||0;if(!nombre){toast('Nombre requerido','err');return;}if(id){const p=profesores.find(x=>x.id==id);Object.assign(p,{nombre,email,tel,saldo:cuota,acompañantes:acomp});toast('Actualizado');}else{profesores.push({id:nextProfesorId++,nombre,saldo:cuota,ultimoPago:null,email,tel,acompañantes:acomp});toast('Agregado');}save();closeOv('ovProfe');renderProfesores();renderDash();}
+
+// Pagos
+function abrirPago(id,tipo){window.pagoId=id;window.pagoTipo=tipo;const persona=tipo==='alumno'?alumnos.find(x=>x.id===id):profesores.find(x=>x.id===id);document.getElementById('pPers').innerHTML=`<option value="${id}" data-tipo="${tipo}">${persona.nombre}</option>`;document.getElementById('pSaldo').innerText=fmt(persona.saldo);document.getElementById('pAbonado').innerText=fmt((persona.deudaInicial||20000)-persona.saldo);document.getElementById('pMonto').value=persona.saldo;document.getElementById('pMetodo').value='efectivo';document.getElementById('mixFields').style.display='none';openOv('ovPago');}
+
+document.getElementById('pMetodo').addEventListener('change',function(){document.getElementById('mixFields').style.display=this.value==='mixto'?'grid':'none';});
+document.getElementById('btnGuardarPago').addEventListener('click',()=>{const sel=document.getElementById('pPers'),id=parseInt(sel.value),tipo=sel.options[sel.selectedIndex]?.getAttribute('data-tipo'),monto=parseFloat(document.getElementById('pMonto').value),metodo=document.getElementById('pMetodo').value,nota=document.getElementById('pNota').value,ef=parseFloat(document.getElementById('pMixEf').value)||0,tr=parseFloat(document.getElementById('pMixTr').value)||0;if(!id||monto<=0){toast('Seleccioná persona y monto','err');return;}if(metodo==='mixto'&&(ef+tr!==monto)){toast('La suma debe coincidir','err');return;}const persona=tipo==='alumno'?alumnos.find(x=>x.id===id):profesores.find(x=>x.id===id);if(monto>persona.saldo){toast('Supera el saldo','err');return;}persona.saldo-=monto;persona.ultimoPago=today();movimientos.push({id:nextMovId++,tipo:'ingreso',concepto:nota||`Pago ${persona.nombre}`,monto,metodo,fecha:today(),ref:`${tipo}-${id}`,splitEf:metodo==='mixto'?ef:null,splitTr:metodo==='mixto'?tr:null});toast(`Pago registrado`);save();closeOv('ovPago');renderAlumnos();renderProfesores();renderDash();renderMovimientos();renderCaja();});
+
+// GASTOS (Mantenemos pago mixto de la mejora)
+function renderGastos(){document.getElementById('tbG').innerHTML=gastosAPagar.map(g=>`<tr><td>${g.concepto}</td><td>${fmt(g.total)}</td><td>${fmt(g.adelanto)}</td><td class="${g.saldo>0?'td-m':'td-b'}">${fmt(g.saldo)}</td><td>${fmtD(g.fecha)}</td><td>${g.saldo===0?'<span class="badge bg-gr">Pagado</span>':'<span class="badge bg-or">Pendiente</span>'}</td><td><div class="tda"><button class="btn btn-s btn-xs" onclick="pagarGasto(${g.id})">Pagar</button><button class="btn btn-g btn-xs" onclick="verHistorialGasto(${g.id})">📜</button><button class="btn btn-g btn-xs" onclick="eliminarGasto(${g.id})">🗑️</button></div></td></tr>`).join('');}
+function pagarGasto(id){const g=gastosAPagar.find(x=>x.id===id);document.getElementById('pgGId').value=id;document.getElementById('pgGConc').innerText=g.concepto;document.getElementById('pgGSaldo').innerText=fmt(g.saldo);document.getElementById('pgGMonto').value=g.saldo;document.getElementById('pgGMetodo').value='efectivo';document.getElementById('pgMixFields').style.display='none';openOv('ovPagoGasto');}
+document.getElementById('pgGMetodo').addEventListener('change',function(){document.getElementById('pgMixFields').style.display=this.value==='mixto'?'grid':'none';});
+function confirmarPagoGasto(){const id=parseInt(document.getElementById('pgGId').value),monto=parseFloat(document.getElementById('pgGMonto').value),metodo=document.getElementById('pgGMetodo').value,ef=parseFloat(document.getElementById('pgMixEf').value)||0,tr=parseFloat(document.getElementById('pgMixTr').value)||0;const g=gastosAPagar.find(x=>x.id===id);if(monto<=0||monto>g.saldo){toast('Inválido','err');return;}if(metodo==='mixto'&&(ef+tr!==monto)){toast('Suma incorrecta','err');return;}g.adelanto+=monto;g.saldo-=monto;movimientos.push({id:nextMovId++,tipo:'egreso',concepto:`Pago: ${g.concepto}`,monto,metodo,fecha:today(),ref:`gasto-${id}`,splitEf:metodo==='mixto'?ef:null,splitTr:metodo==='mixto'?tr:null});toast(`Pago registrado`);save();closeOv('ovPagoGasto');renderGastos();renderDash();renderMovimientos();renderCaja();}
+function verHistorialGasto(id){const g=gastosAPagar.find(x=>x.id===id);const pagos=movimientos.filter(m=>m.ref===`gasto-${id}`&&m.tipo==='egreso');const html=pagos.length?`<table class="hist-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Monto</th></tr></thead><tbody>${pagos.map(p=>`<tr><td>${fmtD(p.fecha)}</td><td>${p.concepto}</td><td>${fmt(p.monto)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Sin pagos</div>';document.getElementById('histTitle').innerText=`Historial - ${g.concepto}`;document.getElementById('histBody').innerHTML=html;openOv('ovHist');}
+function eliminarGasto(id){confirmarAccion('¿Eliminar gasto?',()=>{movimientos=movimientos.filter(m=>m.ref!==`gasto-${id}`);gastosAPagar=gastosAPagar.filter(x=>x.id!==id);toast('Eliminado');save();renderGastos();renderDash();renderMovimientos();renderCaja();});}
+document.getElementById('btnNuevoGasto').addEventListener('click',()=>{document.getElementById('gastoMT').innerText='Nuevo Gasto';document.getElementById('gId').value='';document.getElementById('gConc').value='';document.getElementById('gTotal').value='';document.getElementById('gAdel').value='0';document.getElementById('gMet').value='efectivo';document.getElementById('gFecha').value=today();openOv('ovGasto');});
+document.getElementById('btnGuardarGasto').addEventListener('click',()=>{const id=document.getElementById('gId').value,conc=document.getElementById('gConc').value.trim(),tot=parseFloat(document.getElementById('gTotal').value),adel=parseFloat(document.getElementById('gAdel').value)||0,met=document.getElementById('gMet').value,fecha=document.getElementById('gFecha').value;if(!conc||!tot){toast('Complete datos','err');return;}if(id){const g=gastosAPagar.find(x=>x.id==id);Object.assign(g,{concepto:conc,total:tot,adelanto:adel,saldo:tot-adel,fecha});}else{const nid=nextGastoId++;gastosAPagar.push({id:nid,concepto:conc,total:tot,adelanto:adel,saldo:tot-adel,fecha,metodo:met});if(adel>0)movimientos.push({id:nextMovId++,tipo:'egreso',concepto:`Adelanto: ${conc}`,monto:adel,metodo:met,fecha,ref:`gasto-${nid}`});}save();closeOv('ovGasto');renderGastos();renderDash();renderMovimientos();renderCaja();});
+
+// CAJA MEJORADA (Se mantiene íntegra)
+function renderCaja(){
+  const t=calcTotalesMovimientos(true);
+  document.getElementById('cajaCards').innerHTML=`
+    <div class="card card-elevated"><div class="card-icon c-ing">↑</div><div class="card-ey">Ingresos Periodo</div><div class="card-val ing">${fmt(t.ing)}</div><div class="card-sub">Total entradas</div></div>
+    <div class="card card-elevated"><div class="card-icon c-egr">↓</div><div class="card-ey">Egresos Periodo</div><div class="card-val egr">${fmt(t.egr)}</div><div class="card-sub">Total salidas</div></div>
+    <div class="card card-elevated"><div class="card-icon">💵</div><div class="card-ey">Efectivo</div><div class="card-val">${fmt(t.efectivo)}</div><div class="card-sub">Disponible físico</div></div>
+    <div class="card card-elevated"><div class="card-icon">🏦</div><div class="card-ey">Transferencia</div><div class="card-val">${fmt(t.transferencia)}</div><div class="card-sub">Saldo bancario</div></div>
+    <div class="card card-elevated"><div class="card-icon">⚖️</div><div class="card-ey">Balance</div><div class="card-val ${t.balance>=0?'ing':'egr'}">${fmt(t.balance)}</div><div class="card-sub">Neto del periodo</div></div>`;
+  const meses=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  const datos=meses.map((m,i)=>{
+    const ing=movimientos.filter(x=>x.tipo==='ingreso'&&new Date(x.fecha).getMonth()===i).reduce((a,x)=>a+x.monto,0);
+    const egr=movimientos.filter(x=>x.tipo==='egreso'&&new Date(x.fecha).getMonth()===i).reduce((a,x)=>a+x.monto,0);
+    return{ing,egr,max:Math.max(ing,egr)};
+  });
+  const maxVal=Math.max(...datos.map(d=>d.max),1);
+  document.getElementById('chartBars').innerHTML=datos.map(d=>`<div class="bar-col" title="${fmt(d.ing)} / ${fmt(d.egr)}"><div class="bar-pair"><div class="bar ing" style="height:${(d.ing/maxVal*100)}%"></div><div class="bar egr" style="height:${(d.egr/maxVal*100)}%"></div></div><div class="chart-lbl">${meses[datos.indexOf(d)]}</div></div>`).join('');
+  const totalI = t.ing || 1;
+  const efTot = movimientos.filter(m=>m.tipo==='ingreso'&&(m.metodo==='efectivo' || m.metodo==='mixto')).reduce((a,m)=>a+(m.metodo==='mixto'?(m.splitEf||m.monto/2):m.monto),0);
+  const trTot = movimientos.filter(m=>m.tipo==='ingreso'&&(m.metodo==='transferencia' || m.metodo==='mixto')).reduce((a,m)=>a+(m.metodo==='mixto'?(m.splitTr||m.monto/2):m.monto),0);
+  document.getElementById('metodoDesglose').innerHTML=`<div class="m-row"><span>Efectivo</span><div class="m-bar-w"><div class="m-bar bg-gr" style="width:${Math.round(efTot/totalI*100)}%"></div></div><b>${fmt(efTot)}</b></div><div class="m-row"><span>Transferencia</span><div class="m-bar-w"><div class="m-bar bg-bl" style="width:${Math.round(trTot/totalI*100)}%"></div></div><b>${fmt(trTot)}</b></div>`;
+  const ingA=movimientos.filter(m=>m.tipo==='ingreso'&&m.ref.startsWith('alumno')).reduce((a,m)=>a+m.monto,0),ingP=movimientos.filter(m=>m.tipo==='ingreso'&&m.ref.startsWith('profesor')).reduce((a,m)=>a+m.monto,0),ingO=t.ing-ingA-ingP;
+  document.getElementById('origenDesglose').innerHTML=`<div class="m-row"><span>Alumnos</span><div class="m-bar-w"><div class="m-bar bg-pu" style="width:${Math.round(ingA/totalI*100)}%"></div></div><b>${fmt(ingA)}</b></div><div class="m-row"><span>Profesores</span><div class="m-bar-w"><div class="m-bar bg-or" style="width:${Math.round(ingP/totalI*100)}%"></div></div><b>${fmt(ingP)}</b></div><div class="m-row"><span>Otros</span><div class="m-bar-w"><div class="m-bar bg-gy" style="width:${Math.round(ingO/totalI*100)}%"></div></div><b>${fmt(ingO)}</b></div>`;
+  const topG=[...movimientos].filter(m=>m.tipo==='egreso').sort((a,b)=>b.monto-a.monto).slice(0,5);
+  document.getElementById('topGastos').innerHTML=topG.map(m=>`<div class="mi"><div class="mico egr">💸</div><div class="mbd"><div class="mc">${m.concept||m.concepto}</div><div class="mm">${fmtD(m.fecha)}</div></div><div class="ma egr">${fmt(m.monto)}</div></div>`).join('')||'<div class="empty">Sin egresos</div>';
+  let htmlEv='', tIng=0, tEgr=0;
+  meses.forEach((m,i)=>{ const d=datos[i]; if(d.ing===0&&d.egr===0)return; tIng+=d.ing; tEgr+=d.egr; htmlEv+=`<tr><td>${m}</td><td class="ing">${fmt(d.ing)}</td><td class="egr">${fmt(d.egr)}</td><td><b>${fmt(d.ing-d.egr)}</b></td></tr>`; });
+  document.getElementById('evolucionCuerpo').innerHTML=htmlEv;
+  document.getElementById('evolucionTotales').innerHTML=`<tr style="background:var(--surface2)"><td><b>TOTAL</b></td><td class="ing"><b>${fmt(tIng)}</b></td><td class="egr"><b>${fmt(tEgr)}</b></td><td><b>${fmt(tIng-tEgr)}</b></td></tr>`;
+}
+
+// Movimientos
+function renderMovimientos(){let lista=movimientos.filter(m=> (movF==='todos'||m.tipo===movF) && (metF==='todos'||m.metodo===metF) && (!document.getElementById('mDesde').value||m.fecha>=document.getElementById('mDesde').value) && (!document.getElementById('mHasta').value||m.fecha<=document.getElementById('mHasta').value) ).sort((a,b)=>new Date(b.fecha)-new Date(a.fecha));document.getElementById('listaMovs').innerHTML=lista.map(m=>`<div class="mi"><div class="mico ${m.tipo==='ingreso'?'ing':'egr'}">${m.tipo==='ingreso'?'+':'-'}</div><div class="mbd"><div class="mc">${m.concepto}</div><div class="mm">${fmtD(m.fecha)} · ${m.metodo}</div></div><span class="ma ${m.tipo==='ingreso'?'ing':'egr'}">${fmt(m.monto)}</span></div>`).join('')||'<div class="empty">No hay movimientos</div>';const totalIng=lista.filter(m=>m.tipo==='ingreso').reduce((a,m)=>a+m.monto,0);const totalEgr=lista.filter(m=>m.tipo==='egreso').reduce((a,m)=>a+m.monto,0);document.getElementById('movsFooter').innerHTML=`<span>${lista.length} movs</span><span>Ingresos: ${fmt(totalIng)}</span><span>Egresos: ${fmt(totalEgr)}</span><span>Neto: ${fmt(totalIng-totalEgr)}</span>`;}
+
+// Historial
+function verHistorial(id,tipo){const persona=tipo==='alumno'?alumnos.find(x=>x.id===id):profesores.find(x=>x.id===id);const pagos=movimientos.filter(m=>m.ref===`${tipo}-${id}`&&m.tipo==='ingreso').sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));let saldoCorriente=persona.deudaInicial||20000;const html=pagos.length?`<table class="hist-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Monto</th><th>Saldo</th></tr></thead><tbody>${pagos.map(p=>{saldoCorriente-=p.monto;return `<tr><td>${fmtD(p.fecha)}</td><td>${p.concepto}</td><td>${fmt(p.monto)}</td><td>${fmt(saldoCorriente)}</td></tr>`;}).join('')}</tbody></table>`:'<div class="empty">Sin pagos registrados</div>';document.getElementById('histTitle').innerText=`Historial - ${persona.nombre}`;document.getElementById('histBody').innerHTML=html;openOv('ovHist');}
+
+// Otros eventos
+document.getElementById('segM').querySelectorAll('.sb2').forEach(b=>b.addEventListener('click',function(){movF=this.getAttribute('data-mov');document.querySelectorAll('#segM .sb2').forEach(s=>s.classList.remove('on'));this.classList.add('on');renderMovimientos();}));
+document.getElementById('segMet').querySelectorAll('.sb2').forEach(b=>b.addEventListener('click',function(){metF=this.getAttribute('data-met');document.querySelectorAll('#segMet .sb2').forEach(s=>s.classList.remove('on'));this.classList.add('on');renderMovimientos();}));
+document.getElementById('periodoSelect').querySelectorAll('.sb2').forEach(b=>b.addEventListener('click',function(){cajaPeriodo=this.getAttribute('data-per');document.querySelectorAll('#periodoSelect .sb2').forEach(s=>s.classList.remove('on'));this.classList.add('on');renderCaja();}));
+document.getElementById('segDA').querySelectorAll('.sb2').forEach(b=>b.addEventListener('click',function(){filtroDA=this.getAttribute('data-filtro');document.querySelectorAll('#segDA .sb2').forEach(s=>s.classList.remove('on'));this.classList.add('on');renderAlumnos();}));
+document.getElementById('segDP').querySelectorAll('.sb2').forEach(b=>b.addEventListener('click',function(){filtroDP=this.getAttribute('data-filtro');document.querySelectorAll('#segDP .sb2').forEach(s=>s.classList.remove('on'));this.classList.add('on');renderProfesores();}));
+document.getElementById('btnCohorte').addEventListener('click',()=>{const anios=[];for(let i=2024;i>=2010;i--)anios.push(i);const btns=anios.map(y=>`<button class="btn ${filtroCoh===y?'btn-p':'btn-s'} btn-sm" onclick="setCohorte(${y})">${y}</button>`).join('');document.getElementById('cohBtns').innerHTML=`<button class="btn ${!filtroCoh?'btn-p':'btn-s'} btn-sm" onclick="setCohorte(null)">Todos</button>`+btns;openOv('ovCohorte');});
+window.setCohorte=(y)=>{filtroCoh=y;document.getElementById('cohBadge').innerText=y?` · ${y}`:'';closeOv('ovCohorte');renderAlumnos();};
+document.getElementById('btnNuevoAlumno').addEventListener('click',()=>{document.getElementById('alumnoMT').innerText='Nuevo Alumno';document.getElementById('aId').value='';document.getElementById('aN').value='';document.getElementById('aCoh').value='2024';document.getElementById('aCar').value='';document.getElementById('aAcomp').value=0;document.getElementById('aEmail').value='';document.getElementById('aTel').value='';document.getElementById('aDeuInicial').value=getPrecioBaseAlumno();document.getElementById('pagoInicialSecc').style.display='block';openOv('ovAlumno');});
+document.getElementById('btnNuevoProfe').addEventListener('click',()=>{document.getElementById('profeMT').innerText='Nuevo Profesor';document.getElementById('pId').value='';document.getElementById('pN').value='';document.getElementById('pCuota').value=getPrecioBaseProfe();document.getElementById('pEmail').value='';document.getElementById('pTel').value='';document.getElementById('pAcomp').value=0;openOv('ovProfe');});
+document.getElementById('btnGuardarAlumno').addEventListener('click',guardarAlumno);
+document.getElementById('btnGuardarProfe').addEventListener('click',guardarProfesor);
+document.getElementById('srchA').addEventListener('input',renderAlumnos);
+document.getElementById('srchP').addEventListener('input',renderProfesores);
+document.getElementById('aMetodoInicial').addEventListener('change',function(){document.getElementById('mixInicial').style.display=this.value==='mixto'?'grid':'none';});
+document.getElementById('mDesde').addEventListener('change',renderMovimientos);document.getElementById('mHasta').addEventListener('change',renderMovimientos);
+
+renderDash();renderAlumnos();renderProfesores();renderGastos();renderMovimientos();renderCaja();

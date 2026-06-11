@@ -112,6 +112,7 @@
                                 <button class="sb2 on" data-filtro="todos">Todos</button>
                                 <button class="sb2" data-filtro="deuda">Deudores</button>
                                 <button class="sb2" data-filtro="aldia">Al día</button>
+                                <button class="sb2" data-filtro="plus7">+7 Acomp.</button>
                             </div>
                             <button class="btn btn-s" id="btnCohorte">Cohorte</button>
                             <button class="btn btn-p" id="btnNuevoAlumno">Nuevo Alumno</button>
@@ -211,7 +212,7 @@
             <section id="sec-movimientos" class="section">
                 <div class="panel">
                     <div class="panel-head">
-                        <span class="panel-title">Movimientos</span>
+                        <span class="panel-title">Movimientos de caja</span>
                         <div class="pa">
                             <div class="seg" id="segM">
                                 <button class="sb2 on" data-mov="todos">Todos</button>
@@ -224,16 +225,16 @@
                                 <button class="sb2" data-met="transferencia">Transfer</button>
                                 <button class="sb2" data-met="mixto">Mixto</button>
                             </div>
+                            <div class="drange">
+                                <div class="dr-item"><span>Desde:</span><input type="date" id="mDesde" class="fc fc-inline"></div>
+                                <div class="dr-item"><span>Hasta:</span><input type="date" id="mHasta" class="fc fc-inline"></div>
+                            </div>
                         </div>
                     </div>
-                    <div class="panel-head" style="border-top:none; padding-top:0">
-                        <div class="drange">
-                            <span>Desde:</span><input type="date" id="mDesde">
-                            <span>Hasta:</span><input type="date" id="mHasta">
-                        </div>
-                    </div>
+                    
                     <div id="listaMovs"></div>
-                    <div class="movs-footer" id="movsFooter"></div>
+                    
+                    <div class="movs-summary-grid" id="movsFooter"></div>
                 </div>
             </section>
 
@@ -281,17 +282,20 @@
                 <div class="fg"><label class="fl">Teléfono</label><input type="text" id="aTel" class="fc"></div>
             </div>
             <div class="fr2">
-                <div class="fg"><label class="fl">Acompañantes (0-7)</label><input type="number" id="aAcomp" class="fc" min="0" max="7" value="0"></div>
-                <div class="fg"><label class="fl">Deuda Inicial</label><input type="number" id="aDeuInicial" class="fc"></div>
+                <div class="fg"><label class="fl">Acompañantes (0-14)</label><input type="number" id="aAcomp" class="fc" min="0" max="14" value="0"></div>
+                <div class="fg"><label class="fl">Deuda Inicial ($)</label><input type="number" id="aDeuInicial" class="fc" readonly></div>
             </div>
             <hr class="hr">
             <div id="pagoInicialSecc">
-                <div class="fg"><label class="fl">Método de Pago (Adelanto/Inicial)</label>
-                    <select id="aMetodoInicial" class="fc">
-                        <option value="efectivo">Efectivo</option>
-                        <option value="transferencia">Transferencia</option>
-                        <option value="mixto">Mixto (Personalizado)</option>
-                    </select>
+                <div class="fr2">
+                    <div class="fg"><label class="fl">Pago inicial ($)</label><input type="number" id="aMontoInicial" class="fc" value="0"></div>
+                    <div class="fg"><label class="fl">Método de Pago</label>
+                        <select id="aMetodoInicial" class="fc">
+                            <option value="efectivo">Efectivo</option>
+                            <option value="transferencia">Transferencia</option>
+                            <option value="mixto">Mixto (Dividido)</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="fr2" id="mixInicial" style="display:none">
                     <div class="fg"><label class="fl">Efectivo ($)</label><input type="number" id="aEfInicial" class="fc" value="0"></div>
@@ -316,7 +320,24 @@
             </div>
             <div class="fr2">
                 <div class="fg"><label class="fl">Acompañantes (0-7)</label><input type="number" id="pAcomp" class="fc" min="0" max="7" value="0"></div>
-                <div class="fg"><label class="fl">Monto pendiente inicial ($)</label><input type="number" id="pCuota" class="fc" value="20000"></div>
+                <div class="fg"><label class="fl">Monto total inicial ($)</label><input type="number" id="pCuota" class="fc" value="20000"></div>
+            </div>
+            <hr class="hr">
+            <div id="pagoInicialProfeSecc">
+                <div class="fr2">
+                    <div class="fg"><label class="fl">Pago inicial ($)</label><input type="number" id="pMontoInicial" class="fc" value="0"></div>
+                    <div class="fg"><label class="fl">Método de Pago</label>
+                        <select id="pMetodoInicial" class="fc">
+                            <option value="efectivo">Efectivo</option>
+                            <option value="transferencia">Transferencia</option>
+                            <option value="mixto">Mixto (Dividido)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="fr2" id="pMixInicial" style="display:none">
+                    <div class="fg"><label class="fl">Efectivo ($)</label><input type="number" id="pEfInicial" class="fc" value="0"></div>
+                    <div class="fg"><label class="fl">Transferencia ($)</label><input type="number" id="pTrInicial" class="fc" value="0"></div>
+                </div>
             </div>
         </div>
         <div class="mf"><button class="btn btn-s" onclick="closeOv('ovProfe')">Cancelar</button><button class="btn btn-p" id="btnGuardarProfe">Guardar</button></div>
@@ -329,8 +350,14 @@
         <div class="mh"><span class="mt">Registrar Pago</span><button class="btn btn-g" onclick="closeOv('ovPago')">✕</button></div>
         <div class="mb">
             <div class="fg"><label class="fl">Persona</label><select id="pPers" class="fc"></select></div>
+            <div id="pAcompEditSecc" style="display:none">
+                <div class="fr2">
+                    <div class="fg"><label class="fl">Actualizar Acompañantes (0-14)</label><input type="number" id="pAcompEdit" class="fc" min="0" max="14"></div>
+                    <div class="fg"><label class="fl">Nueva Deuda Total Esperada</label><div id="pNewDeuda" style="font-weight:700; padding:10px; background:var(--surface2); border-radius:var(--r-sm)">$0</div></div>
+                </div>
+            </div>
             <div class="info-box fr2">
-                <div>Saldo: <strong id="pSaldo">$0</strong></div>
+                <div>Saldo actual: <strong id="pSaldo">$0</strong></div>
                 <div>Abonado: <strong id="pAbonado">$0</strong></div>
             </div>
             <div class="fg"><label class="fl">Monto a pagar</label><input type="number" id="pMonto" class="fc"></div>
